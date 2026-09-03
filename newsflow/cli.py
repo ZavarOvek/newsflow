@@ -102,6 +102,64 @@ def cmd_init_db(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest(args: argparse.Namespace) -> int:
+    client = _build_client(args)
+    conn = db.connect()
+    try:
+        seen = 0
+        inserted = 0
+        for source in feeds.FEEDS:
+            try:
+                result = client.get(source.feed_url)
+            except fetch_mod.RobotsDisallowed as exc:
+                print(f"{source.name}: skipped — {exc}")
+                continue
+            except requests.RequestException as exc:
+                print(f"{source.name}: fetch failed — {exc}")
+                continue
+            parsed = feeds.parse_feed(result.raw_bytes)
+            items = feeds.parse_feed_items(parsed)
+            source_id = db.get_or_create_source(conn, source.name, source.feed_url)
+            for item in items:
+                seen += 1
+                outcome = db.upsert_record(conn, source_id, item)
+                if outcome.inserted:
+                    inserted += 1
+                if outcome.title_changed:
+                    print(f"{source.name}: title changed for guid={item.guid}")
+        print(f"ingest: saw {seen} items, inserted {inserted} new records")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    client = _build_client(args)
+    conn = db.connect()
+    try:
+        pending = db.records_missing_body(conn)
+        filled = 0
+        for record_id, url in pending:
+            try:
+                result = client.get(url)
+            except fetch_mod.RobotsDisallowed:
+                print(f"record {record_id}: robots.txt disallows {url} — skipped")
+                continue
+            except requests.RequestException as exc:
+                print(f"record {record_id}: fetch failed for {url} — {exc}")
+                continue
+            encoding = feeds.extract_declared_encoding(result.content_type) or "utf-8"
+            html_text = result.raw_bytes.decode(encoding, errors="replace")
+            body = feeds.extract_visible_text(html_text)
+            if body:
+                db.set_fetched_body(conn, record_id, body)
+                filled += 1
+        print(f"fetch: filled {filled} of {len(pending)} pending bodies")
+        return 0
+    finally:
+        conn.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="newsflow")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -112,6 +170,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("init-db", help="create the schema (idempotent)")
     p.set_defaults(func=cmd_init_db)
+
+    p = sub.add_parser("ingest", help="feeds -> DB records")
+    _add_rate_limit_args(p)
+    p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("fetch", help="fill in bodies missing after ingest")
+    _add_rate_limit_args(p)
+    p.set_defaults(func=cmd_fetch)
 
     return parser
 
