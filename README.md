@@ -91,9 +91,11 @@ fixed by switching to [`protego`](https://github.com/scrapy/protego).
 
 **`fetch` doesn't always make a request.** Some outlets ship the full
 article body directly in the feed (`content:encoded`, or RBC's
-non-standard `fulltext`). For those records no network request is made at
-all — the body's origin is recorded as `feed` in `body_origin`. On a live
-run, that's 566 of 566 RBC records with zero requests.
+non-standard `fulltext`). For records where that's the case, `fetch` makes
+no network request at all — the body's origin is recorded as `feed` in
+`body_origin`, verified by a test with no mock registered for that
+article's URL at all: if `fetch` tried to request it, the test itself
+would fail.
 
 **Upsert never overwrites a title.** A headline edited after publication is
 a fact worth keeping, not noise to discard. The original title stays; the
