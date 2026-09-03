@@ -1,3 +1,4 @@
 feedparser>=6.0,<7
 psycopg[binary]>=3.1,<4
 requests>=2.31,<3
+protego>=0.3,<1

@@ -3,8 +3,7 @@ __pycache__/
 *.egg-info/
 .venv/
 .env
-.pgdata/
-.pgportable/
+.env.test
 *.log
 .pytest_cache/
 .ruff_cache/
