@@ -2,7 +2,6 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 # newsflow
 
@@ -13,8 +12,6 @@ ETL-пайплайн: RSS-стрічки українських новинних
 
 Що працює зараз:
 
-- Чотири налаштовані джерела, три досяжні (стрічку `fakty.ua` забороняє
-  його ж власний `robots.txt` — див. [Design rationale](#design-rationale))
 - Діагностика стрічок, що не потребує бази даних (`check-feeds`)
 - Ingest із дедуплікацією за `guid`, журналом змін заголовків і
   провенансом на тіло кожного запису (`feed` / `fetched` / `none`)
@@ -24,6 +21,8 @@ ETL-пайплайн: RSS-стрічки українських новинних
   запитами до одного хоста на кожному вихідному запиті
 - Звіт якості даних: покриття дат, дублікати URL, порожні тіла,
   розбіжності заголовків
+- Чотири налаштовані джерела, три досяжні (стрічку `fakty.ua` забороняє
+  його ж власний `robots.txt` — див. [Design rationale](#design-rationale))
 
 Наступні зрізи, свідомо поза межами v0.1:
 

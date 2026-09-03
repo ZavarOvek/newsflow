@@ -2,7 +2,6 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 # newsflow
 
@@ -13,8 +12,6 @@ data-quality report.
 
 What works now:
 
-- Four configured sources, three reachable (`fakty.ua`'s feed is blocked by
-  its own `robots.txt` — see [Design rationale](#design-rationale))
 - Feed diagnostics that need no database (`check-feeds`)
 - Ingest with `guid`-based deduplication, a title-change audit trail, and
   provenance on every record's body (`feed` / `fetched` / `none`)
@@ -24,6 +21,8 @@ What works now:
   delay on every outbound request
 - A data-quality report: date coverage, duplicate URLs, empty bodies, title
   discrepancies
+- Four configured sources, three reachable (`fakty.ua`'s feed is blocked by
+  its own `robots.txt` — see [Design rationale](#design-rationale))
 
 Next slices, deliberately out of scope for v0.1:
 
