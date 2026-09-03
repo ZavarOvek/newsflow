@@ -164,6 +164,39 @@ def test_fetch_fills_missing_body_via_network(requests_mock, conn):
     assert origin == "fetched"
 
 
+def test_status_reports_source_totals_and_discrepancies(requests_mock, conn, capsys):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    cli.main(["ingest"])
+    capsys.readouterr()  # discard ingest's own stdout
+
+    assert cli.main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert "by source" in out
+    assert "rbc-ukraine" in out
+    assert "duplicate URLs (0)" in out
+    assert "title discrepancies (0)" in out
+
+
+def test_status_reflects_a_title_discrepancy(requests_mock, conn, capsys):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    cli.main(["ingest"])
+
+    edited_rbc_xml = RBC_ITEM_XML.replace("Headline", "Edited headline")
+    requests_mock.get(
+        "https://www.rbc.ua/static/rss/all.ukr.rss.xml",
+        text=edited_rbc_xml, headers={"Content-Type": "text/xml"},
+    )
+    cli.main(["ingest"])
+    capsys.readouterr()
+
+    cli.main(["status"])
+    out = capsys.readouterr().out
+    assert "title discrepancies (1)" in out
+    assert "Edited headline" in out
+
+
 def test_fetch_respects_robots_disallow_for_article_url(requests_mock, conn):
     _mock_all_robots_allow(requests_mock)
     _mock_feeds(requests_mock)

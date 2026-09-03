@@ -160,6 +160,35 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         conn.close()
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    conn = db.connect()
+    try:
+        report = db.status_report(conn)
+    finally:
+        conn.close()
+
+    print("=== by source ===")
+    _print_table(
+        ["source", "total", "earliest", "latest", "missing_date", "empty_body"],
+        [[_cell(c) for c in row] for row in report["by_source"]],
+    )
+
+    print(f"\n=== duplicate URLs ({len(report['duplicate_urls'])}) ===")
+    if report["duplicate_urls"]:
+        _print_table(
+            ["source", "url", "count"],
+            [[_cell(c) for c in row] for row in report["duplicate_urls"]],
+        )
+
+    print(f"\n=== title discrepancies ({len(report['title_discrepancies'])}) ===")
+    if report["title_discrepancies"]:
+        _print_table(
+            ["record_id", "source", "original_title", "new_title", "noticed_at"],
+            [[_cell(c) for c in row] for row in report["title_discrepancies"]],
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="newsflow")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -178,6 +207,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("fetch", help="fill in bodies missing after ingest")
     _add_rate_limit_args(p)
     p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("status", help="data-quality report")
+    p.set_defaults(func=cmd_status)
 
     return parser
 
