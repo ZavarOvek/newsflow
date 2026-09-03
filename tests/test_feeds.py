@@ -5,7 +5,7 @@ structure of each publisher's feed (per the brief, copyrighted bodies never
 enter fixtures).
 """
 
-from datetime import timezone
+from datetime import UTC
 
 from newsflow import feeds
 
@@ -97,7 +97,7 @@ def test_parse_item_datetime_rfc822_preserves_offset():
     dt = feeds.parse_item_datetime("Thu, 03 Sep 2026 10:23:28 +0300")
     assert dt is not None
     assert dt.utcoffset().total_seconds() == 3 * 3600
-    assert dt.astimezone(timezone.utc).hour == 7
+    assert dt.astimezone(UTC).hour == 7
 
 
 def test_parse_item_datetime_iso8601_preserves_offset():

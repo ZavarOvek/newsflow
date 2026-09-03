@@ -11,6 +11,7 @@ import email.utils
 from dataclasses import dataclass
 from datetime import datetime
 from html.parser import HTMLParser
+from typing import ClassVar
 
 import feedparser
 
@@ -202,7 +203,7 @@ def parse_feed(raw_bytes: bytes):
 
 
 class _VisibleTextExtractor(HTMLParser):
-    _SKIP_TAGS = {"script", "style", "noscript", "head"}
+    _SKIP_TAGS: ClassVar[set[str]] = {"script", "style", "noscript", "head"}
 
     def __init__(self):
         super().__init__()
