@@ -31,9 +31,7 @@ def _cell(value) -> str:
 
 
 def _build_client(args: argparse.Namespace) -> fetch_mod.HttpClient:
-    rate_limiter = fetch_mod.RateLimiter(
-        max_requests=args.max_requests, min_delay=args.min_delay
-    )
+    rate_limiter = fetch_mod.RateLimiter(max_requests=args.max_requests, min_delay=args.min_delay)
     return fetch_mod.HttpClient(rate_limiter=rate_limiter)
 
 
@@ -76,14 +74,30 @@ def cmd_check_feeds(args: argparse.Namespace) -> int:
         )
 
     headers = [
-        "name", "status", "content-type", "parsed", "items",
-        "date_tag", "date_example", "declared_enc", "actual_enc", "body", "error",
+        "name",
+        "status",
+        "content-type",
+        "parsed",
+        "items",
+        "date_tag",
+        "date_example",
+        "declared_enc",
+        "actual_enc",
+        "body",
+        "error",
     ]
     rows = [
         [
-            r.name, _cell(r.http_status), _cell(r.content_type), _cell(r.parsed_ok),
-            _cell(r.item_count), r.date_tag, _cell(r.date_example),
-            _cell(r.declared_encoding), _cell(r.actual_encoding), r.body_availability,
+            r.name,
+            _cell(r.http_status),
+            _cell(r.content_type),
+            _cell(r.parsed_ok),
+            _cell(r.item_count),
+            r.date_tag,
+            _cell(r.date_example),
+            _cell(r.declared_encoding),
+            _cell(r.actual_encoding),
+            r.body_availability,
             _cell(r.error),
         ]
         for r in results

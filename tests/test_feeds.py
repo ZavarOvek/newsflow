@@ -205,18 +205,28 @@ def test_diagnose_feed_reports_fulltext_and_pubdate():
 
 def test_diagnose_feed_empty_body_sample():
     result = feeds.diagnose_feed(
-        "test-source", "https://example.test/rss", "https://example.test/rss",
-        200, "text/xml; charset=utf-8", PRAVDA_STYLE_RSS,
+        "test-source",
+        "https://example.test/rss",
+        "https://example.test/rss",
+        200,
+        "text/xml; charset=utf-8",
+        PRAVDA_STYLE_RSS,
     )
     # First entry in this fixture has an empty content:encoded.
     assert result.body_availability == "немає"
 
 
 def test_diagnose_feed_no_items():
-    empty_channel = b"""<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>"""
+    empty_channel = (
+        b"""<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>"""
+    )
     result = feeds.diagnose_feed(
-        "empty-source", "https://example.test/rss", "https://example.test/rss",
-        200, "text/xml", empty_channel,
+        "empty-source",
+        "https://example.test/rss",
+        "https://example.test/rss",
+        200,
+        "text/xml",
+        empty_channel,
     )
     assert result.item_count == 0
     assert result.date_tag == "немає"

@@ -6,7 +6,9 @@ from newsflow import db
 from newsflow.feeds import FeedItem
 
 
-def _item(guid="g1", url="https://example.test/1", title="Original title", body=None, body_source="none"):
+def _item(
+    guid="g1", url="https://example.test/1", title="Original title", body=None, body_source="none"
+):
     return FeedItem(
         guid=guid,
         url=url,
@@ -74,7 +76,9 @@ def test_reingest_identical_title_does_not_record_discrepancy(conn):
 def test_body_is_filled_in_on_reingest_when_previously_absent(conn):
     source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
     db.upsert_record(conn, source_id, _item(body=None))
-    db.upsert_record(conn, source_id, _item(body="Now we have a body.", body_source="content_encoded"))
+    db.upsert_record(
+        conn, source_id, _item(body="Now we have a body.", body_source="content_encoded")
+    )
     with conn.cursor() as cur:
         cur.execute("SELECT body, body_origin FROM records WHERE guid = 'g1'")
         body, origin = cur.fetchone()
@@ -99,15 +103,25 @@ def test_fetched_body_is_not_clobbered_by_a_bodyless_reingest(conn):
 
 def test_records_missing_body_excludes_records_with_a_body(conn):
     source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
-    db.upsert_record(conn, source_id, _item(guid="has-body", url="https://example.test/a", body="text", body_source="fulltext"))
-    db.upsert_record(conn, source_id, _item(guid="no-body", url="https://example.test/b", body=None))
+    db.upsert_record(
+        conn,
+        source_id,
+        _item(guid="has-body", url="https://example.test/a", body="text", body_source="fulltext"),
+    )
+    db.upsert_record(
+        conn, source_id, _item(guid="no-body", url="https://example.test/b", body=None)
+    )
     pending = db.records_missing_body(conn)
     assert [url for _id, url in pending] == ["https://example.test/b"]
 
 
 def test_status_report_counts_by_source(conn):
     source_id = db.get_or_create_source(conn, "rbc-ukraine", "https://example.test/rss")
-    db.upsert_record(conn, source_id, _item(guid="a", url="https://example.test/a", body="x", body_source="fulltext"))
+    db.upsert_record(
+        conn,
+        source_id,
+        _item(guid="a", url="https://example.test/a", body="x", body_source="fulltext"),
+    )
     db.upsert_record(conn, source_id, _item(guid="b", url="https://example.test/b", body=None))
 
     report = db.status_report(conn)
@@ -123,4 +137,7 @@ def test_status_report_flags_duplicate_urls(conn):
     db.upsert_record(conn, source_id, _item(guid="a", url="https://example.test/same"))
     db.upsert_record(conn, source_id, _item(guid="b", url="https://example.test/same"))
     report = db.status_report(conn)
-    assert any(url == "https://example.test/same" and count == 2 for _s, url, count in report["duplicate_urls"])
+    assert any(
+        url == "https://example.test/same" and count == 2
+        for _s, url, count in report["duplicate_urls"]
+    )

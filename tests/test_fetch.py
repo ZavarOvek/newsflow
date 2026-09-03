@@ -21,9 +21,7 @@ def _client(m, max_requests=50, min_delay=0.0, sleep=None, clock=None):
 
 
 def test_get_returns_status_and_body(requests_mock):
-    requests_mock.get(
-        "https://example.test/robots.txt", text="User-agent: *\nAllow: /\n"
-    )
+    requests_mock.get("https://example.test/robots.txt", text="User-agent: *\nAllow: /\n")
     requests_mock.get(
         "https://example.test/feed.xml",
         text="<rss></rss>",
@@ -80,7 +78,9 @@ def test_robots_txt_fetched_once_per_host(requests_mock):
 
 
 def test_rate_limiter_enforces_request_ceiling():
-    limiter = fetch_mod.RateLimiter(max_requests=2, min_delay=0.0, sleep=lambda s: None, clock=lambda: 0.0)
+    limiter = fetch_mod.RateLimiter(
+        max_requests=2, min_delay=0.0, sleep=lambda s: None, clock=lambda: 0.0
+    )
     limiter.before_request("host-a")
     limiter.before_request("host-b")
     with pytest.raises(fetch_mod.RequestBudgetExceeded):
@@ -114,9 +114,7 @@ def test_rate_limiter_no_wait_for_different_hosts():
 
 
 def test_ceiling_is_checked_via_http_client(requests_mock):
-    requests_mock.get(
-        "https://example.test/robots.txt", text="User-agent: *\nAllow: /\n"
-    )
+    requests_mock.get("https://example.test/robots.txt", text="User-agent: *\nAllow: /\n")
     requests_mock.get("https://example.test/1", text="1")
     requests_mock.get("https://example.test/2", text="2")
     client = _client(requests_mock, max_requests=1)
@@ -153,9 +151,7 @@ def test_disallow_wildcard_pattern_does_not_block_unrelated_path(requests_mock):
 
 
 def test_robots_txt_network_error_fails_open(requests_mock):
-    requests_mock.get(
-        "https://example.test/robots.txt", exc=requests.exceptions.ConnectTimeout
-    )
+    requests_mock.get("https://example.test/robots.txt", exc=requests.exceptions.ConnectTimeout)
     requests_mock.get("https://example.test/page", text="ok")
     client = _client(requests_mock)
     result = client.get("https://example.test/page")

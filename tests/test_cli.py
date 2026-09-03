@@ -22,9 +22,7 @@ def test_check_feeds_reports_all_sources_no_db_needed(requests_mock, capsys):
     )
     requests_mock.get("https://www.pravda.com.ua/rss/", status_code=500)
     requests_mock.get("https://epravda.com.ua/rss/", status_code=500)
-    requests_mock.get(
-        "https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n"
-    )
+    requests_mock.get("https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n")
 
     exit_code = cli.main(["check-feeds"])
     assert exit_code == 0
@@ -65,8 +63,10 @@ NO_BODY_ITEM_XML = (
 
 def _mock_all_robots_allow(requests_mock):
     for host in (
-        "https://www.rbc.ua", "https://www.pravda.com.ua",
-        "https://epravda.com.ua", "https://fakty.ua",
+        "https://www.rbc.ua",
+        "https://www.pravda.com.ua",
+        "https://epravda.com.ua",
+        "https://fakty.ua",
     ):
         requests_mock.get(f"{host}/robots.txt", status_code=404)
 
@@ -74,18 +74,18 @@ def _mock_all_robots_allow(requests_mock):
 def _mock_feeds(requests_mock):
     requests_mock.get(
         "https://www.rbc.ua/static/rss/all.ukr.rss.xml",
-        text=RBC_ITEM_XML, headers={"Content-Type": "text/xml"},
+        text=RBC_ITEM_XML,
+        headers={"Content-Type": "text/xml"},
     )
     requests_mock.get(
         "https://www.pravda.com.ua/rss/",
-        text=NO_BODY_ITEM_XML, headers={"Content-Type": "text/xml"},
+        text=NO_BODY_ITEM_XML,
+        headers={"Content-Type": "text/xml"},
     )
     requests_mock.get("https://epravda.com.ua/rss/", status_code=500)
     # fakty's real robots.txt blocks its feed with a wildcard Disallow;
     # this overrides the blanket allow registered above for that one host.
-    requests_mock.get(
-        "https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n"
-    )
+    requests_mock.get("https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n")
 
 
 def test_ingest_inserts_reachable_items_and_skips_the_rest(requests_mock, conn):
@@ -125,14 +125,13 @@ def test_fetch_makes_no_request_for_records_with_a_feed_body(requests_mock, conn
     _mock_all_robots_allow(requests_mock)
     requests_mock.get(
         "https://www.rbc.ua/static/rss/all.ukr.rss.xml",
-        text=RBC_ITEM_XML, headers={"Content-Type": "text/xml"},
+        text=RBC_ITEM_XML,
+        headers={"Content-Type": "text/xml"},
     )
     empty_rss = '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>'
     requests_mock.get("https://www.pravda.com.ua/rss/", text=empty_rss)
     requests_mock.get("https://epravda.com.ua/rss/", text=empty_rss)
-    requests_mock.get(
-        "https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n"
-    )
+    requests_mock.get("https://fakty.ua/robots.txt", text="User-agent: *\nDisallow: /*feed\n")
 
     cli.main(["ingest"])
     with conn.cursor() as cur:
@@ -186,7 +185,8 @@ def test_status_reflects_a_title_discrepancy(requests_mock, conn, capsys):
     edited_rbc_xml = RBC_ITEM_XML.replace("Headline", "Edited headline")
     requests_mock.get(
         "https://www.rbc.ua/static/rss/all.ukr.rss.xml",
-        text=edited_rbc_xml, headers={"Content-Type": "text/xml"},
+        text=edited_rbc_xml,
+        headers={"Content-Type": "text/xml"},
     )
     cli.main(["ingest"])
     capsys.readouterr()
