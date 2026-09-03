@@ -35,3 +35,11 @@ def test_check_feeds_reports_all_sources_no_db_needed(requests_mock, capsys):
     assert "epravda" in out
     assert "fakty" in out
     assert "robots" in out  # fakty's blocked-by-robots row
+
+
+def test_init_db_twice_is_a_noop_the_second_time(conn):
+    assert cli.main(["init-db"]) == 0
+    assert cli.main(["init-db"]) == 0
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('records')")
+        assert cur.fetchone()[0] == "records"

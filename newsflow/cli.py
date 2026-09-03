@@ -7,7 +7,7 @@ import sys
 
 import requests
 
-from newsflow import feeds
+from newsflow import db, feeds
 from newsflow import fetch as fetch_mod
 
 
@@ -92,6 +92,16 @@ def cmd_check_feeds(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_init_db(args: argparse.Namespace) -> int:
+    conn = db.connect()
+    try:
+        db.init_schema(conn)
+    finally:
+        conn.close()
+    print("schema is up to date")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="newsflow")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -99,6 +109,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("check-feeds", help="diagnose all four feeds, no DB required")
     _add_rate_limit_args(p)
     p.set_defaults(func=cmd_check_feeds)
+
+    p = sub.add_parser("init-db", help="create the schema (idempotent)")
+    p.set_defaults(func=cmd_init_db)
 
     return parser
 
