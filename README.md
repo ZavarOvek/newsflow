@@ -50,6 +50,9 @@ python -m newsflow.cli fetch
 python -m newsflow.cli status
 ```
 
+The install also puts a `newsflow` command on the PATH: `newsflow ingest` is
+the same as `python -m newsflow.cli ingest`.
+
 ## Commands
 
 | Command | What it does | Needs a DB |

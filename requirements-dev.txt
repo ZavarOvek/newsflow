@@ -1,3 +1,2 @@
--r requirements.txt
-pytest>=7.4,<9
-requests-mock>=1.11,<2
+# Dev dependencies live in pyproject.toml ([project.optional-dependencies] dev).
+-e .[dev]

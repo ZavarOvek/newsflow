@@ -1,3 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "newsflow"
+version = "0.1.0"
+description = "ETL for Ukrainian news RSS feeds into PostgreSQL, with robots.txt enforcement and a data-quality report"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yurii Karpenko" }]
+dependencies = [
+    "feedparser>=6.0,<7",
+    "psycopg[binary]>=3.1,<4",
+    "requests>=2.31,<3",
+    "protego>=0.3,<1",
+]
+keywords = ["etl", "rss", "news", "postgresql", "robots-txt", "ukrainian", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Database",
+    "Natural Language :: Ukrainian",
+]
+
+[project.urls]
+Homepage = "https://github.com/ZavarOvek/newsflow"
+Repository = "https://github.com/ZavarOvek/newsflow"
+Issues = "https://github.com/ZavarOvek/newsflow/issues"
+Changelog = "https://github.com/ZavarOvek/newsflow/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4,<9", "requests-mock>=1.11,<2", "ruff==0.16.2"]
+
+[project.scripts]
+newsflow = "newsflow.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["newsflow*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"

@@ -52,6 +52,9 @@ python -m newsflow.cli fetch
 python -m newsflow.cli status
 ```
 
+Встановлення також додає команду `newsflow`: `newsflow ingest` — те саме, що
+`python -m newsflow.cli ingest`.
+
 ## Команди
 
 | Команда | Що робить | Потрібна БД |
