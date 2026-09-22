@@ -99,9 +99,11 @@ class UpsertOutcome:
 def upsert_record(conn: psycopg.Connection, source_id: int, item: FeedItem) -> UpsertOutcome:
     """Insert a record, or reconcile an existing one against a re-ingested item.
 
-    Title is never overwritten (brief rule 5) — a differing title on a
-    re-ingest is recorded in title_discrepancies instead, and the original
-    stays authoritative. Body is filled in only if the stored record does
+    Title is never overwritten: the first title seen is the record of what
+    was published. A differing title on a re-ingest is recorded once in
+    title_discrepancies; seeing the same edited title again on later runs
+    adds nothing, so ``title_changed`` is True only when a new variant was
+    recorded. Body is filled in only if the stored record does
     not have one yet, so a body obtained earlier via `fetch` is never
     clobbered by a later re-ingest that sees the same item without one.
     """
@@ -133,12 +135,18 @@ def upsert_record(conn: psycopg.Connection, source_id: int, item: FeedItem) -> U
             return UpsertOutcome(inserted=True, title_changed=False)
 
         record_id, existing_title, existing_body = existing
-        title_changed = item.title != existing_title
-        if title_changed:
+        title_changed = False
+        if item.title != existing_title:
             cur.execute(
-                "INSERT INTO title_discrepancies (record_id, new_title) VALUES (%s, %s)",
+                "SELECT 1 FROM title_discrepancies WHERE record_id = %s AND new_title = %s",
                 (record_id, item.title),
             )
+            if cur.fetchone() is None:
+                cur.execute(
+                    "INSERT INTO title_discrepancies (record_id, new_title) VALUES (%s, %s)",
+                    (record_id, item.title),
+                )
+                title_changed = True
         if existing_body is None and item.body:
             cur.execute(
                 "UPDATE records SET body = %s, body_origin = 'feed' WHERE id = %s",

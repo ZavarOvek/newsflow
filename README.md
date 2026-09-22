@@ -98,7 +98,8 @@ would fail.
 
 **Upsert never overwrites a title.** A headline edited after publication is
 worth recording as its own fact. The original title stays; the new one is
-logged in `title_discrepancies` with a timestamp.
+logged in `title_discrepancies` with a timestamp, once per distinct variant:
+later runs that see the same edited title add nothing.
 
 **Article bodies never enter the repository.** That covers `data/` and
 test fixtures alike — the text is copyrighted. Fixtures are short,
@@ -123,7 +124,7 @@ different formats inside the same `pubDate` tag (RBC and Pravda use RFC
 pytest -q
 ```
 
-54 tests, 0 skipped, run against a real local PostgreSQL.
+62 tests, 0 skipped, run against a real local PostgreSQL.
 
 ## License
 

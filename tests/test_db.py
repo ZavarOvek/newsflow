@@ -141,3 +141,24 @@ def test_status_report_flags_duplicate_urls(conn):
         url == "https://example.test/same" and count == 2
         for _s, url, count in report["duplicate_urls"]
     )
+
+
+def test_same_edited_title_is_recorded_once_across_reingests(conn):
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    db.upsert_record(conn, source_id, _item(title="Original title"))
+    outcomes = [db.upsert_record(conn, source_id, _item(title="Edited title")) for _ in range(3)]
+    assert [o.title_changed for o in outcomes] == [True, False, False]
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM title_discrepancies")
+        assert cur.fetchone()[0] == 1
+
+
+def test_a_second_distinct_edit_is_recorded_too(conn):
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    db.upsert_record(conn, source_id, _item(title="Original title"))
+    db.upsert_record(conn, source_id, _item(title="Edit one"))
+    outcome = db.upsert_record(conn, source_id, _item(title="Edit two"))
+    assert outcome.title_changed is True
+    with conn.cursor() as cur:
+        cur.execute("SELECT new_title FROM title_discrepancies ORDER BY id")
+        assert [row[0] for row in cur.fetchall()] == ["Edit one", "Edit two"]

@@ -211,3 +211,70 @@ def test_fetch_respects_robots_disallow_for_article_url(requests_mock, conn):
     with conn.cursor() as cur:
         cur.execute("SELECT body FROM records WHERE guid = 'pravda-1'")
         assert cur.fetchone()[0] is None
+
+
+def test_fetch_stops_cleanly_when_the_request_budget_runs_out(requests_mock, conn, capsys):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    cli.main(["ingest"])
+    capsys.readouterr()
+
+    # ingest leaves one record without a body (pravda-1); a budget of zero
+    # requests means fetch cannot make even that one.
+    assert cli.main(["fetch", "--max-requests", "0", "--min-delay", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "stopping:" in out
+    assert "fetch: filled 0 of 1 pending bodies" in out
+
+
+def test_ingest_stops_cleanly_when_the_request_budget_runs_out(requests_mock, conn, capsys):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    assert cli.main(["ingest", "--max-requests", "1", "--min-delay", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "stopping:" in out
+    assert "ingest: saw 1 items, inserted 1 new records" in out
+
+
+def test_fetch_does_not_store_an_error_page_as_body(requests_mock, conn):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    cli.main(["ingest"])
+
+    requests_mock.get(
+        "https://www.pravda.com.ua/news/2",
+        status_code=404,
+        text="<html><body><h1>Сторінку не знайдено</h1></body></html>",
+        headers={"Content-Type": "text/html; charset=utf-8"},
+    )
+    assert cli.main(["fetch"]) == 0
+    with conn.cursor() as cur:
+        cur.execute("SELECT body, body_origin FROM records WHERE guid = 'pravda-1'")
+        assert cur.fetchone() == (None, "none")
+
+
+def test_ingest_skips_a_feed_that_answers_with_an_error_status(requests_mock, conn, capsys):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+    cli.main(["ingest"])
+    out = capsys.readouterr().out
+    assert "epravda: skipped — HTTP 500" in out
+
+
+def test_ingest_survives_an_item_the_database_rejects(requests_mock, conn, monkeypatch):
+    _mock_all_robots_allow(requests_mock)
+    _mock_feeds(requests_mock)
+
+    real_upsert = cli.db.upsert_record
+
+    def upsert_failing_for_rbc(conn_, source_id, item):
+        if item.guid == "rbc-1":
+            with conn_.cursor() as cur:
+                cur.execute("SELECT 1/0")  # a real server-side error
+        return real_upsert(conn_, source_id, item)
+
+    monkeypatch.setattr(cli.db, "upsert_record", upsert_failing_for_rbc)
+    assert cli.main(["ingest"]) == 0
+    with conn.cursor() as cur:
+        cur.execute("SELECT guid FROM records")
+        assert [row[0] for row in cur.fetchall()] == ["pravda-1"]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+import psycopg
 import requests
 
 from newsflow import db, feeds
@@ -28,6 +29,10 @@ def _print_table(headers: list[str], rows: list[list[str]]) -> None:
 
 def _cell(value) -> str:
     return "" if value is None else str(value)
+
+
+def _is_success(status_code: int) -> bool:
+    return 200 <= status_code < 300
 
 
 def _build_client(args: argparse.Namespace) -> fetch_mod.HttpClient:
@@ -56,6 +61,9 @@ def cmd_check_feeds(args: argparse.Namespace) -> int:
     for source in feeds.FEEDS:
         try:
             result = client.get(source.feed_url)
+        except fetch_mod.RequestBudgetExceeded as exc:
+            results.append(feeds.unreachable(source.name, source.feed_url, str(exc)))
+            continue
         except fetch_mod.RobotsDisallowed:
             results.append(feeds.blocked_by_robots(source.name, source.feed_url))
             continue
@@ -125,18 +133,30 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         for source in feeds.FEEDS:
             try:
                 result = client.get(source.feed_url)
+            except fetch_mod.RequestBudgetExceeded as exc:
+                print(f"stopping: {exc}")
+                break
             except fetch_mod.RobotsDisallowed as exc:
                 print(f"{source.name}: skipped — {exc}")
                 continue
             except requests.RequestException as exc:
                 print(f"{source.name}: fetch failed — {exc}")
                 continue
+            if not _is_success(result.status_code):
+                print(f"{source.name}: skipped — HTTP {result.status_code}")
+                continue
             parsed = feeds.parse_feed(result.raw_bytes)
             items = feeds.parse_feed_items(parsed)
             source_id = db.get_or_create_source(conn, source.name, source.feed_url)
             for item in items:
                 seen += 1
-                outcome = db.upsert_record(conn, source_id, item)
+                try:
+                    outcome = db.upsert_record(conn, source_id, item)
+                except psycopg.Error as exc:
+                    # One bad item must not poison the connection for the rest.
+                    conn.rollback()
+                    print(f"{source.name}: item guid={item.guid} not stored — {exc}")
+                    continue
                 if outcome.inserted:
                     inserted += 1
                 if outcome.title_changed:
@@ -156,11 +176,18 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         for record_id, url in pending:
             try:
                 result = client.get(url)
+            except fetch_mod.RequestBudgetExceeded as exc:
+                print(f"stopping: {exc}")
+                break
             except fetch_mod.RobotsDisallowed:
                 print(f"record {record_id}: robots.txt disallows {url} — skipped")
                 continue
             except requests.RequestException as exc:
                 print(f"record {record_id}: fetch failed for {url} — {exc}")
+                continue
+            if not _is_success(result.status_code):
+                # An error page's visible text is not the article body.
+                print(f"record {record_id}: HTTP {result.status_code} for {url} — skipped")
                 continue
             encoding = feeds.extract_declared_encoding(result.content_type) or "utf-8"
             html_text = result.raw_bytes.decode(encoding, errors="replace")

@@ -260,3 +260,14 @@ def test_extract_visible_text_strips_script_and_style():
 
 def test_extract_visible_text_empty_page():
     assert feeds.extract_visible_text("<html><body></body></html>") == ""
+
+
+def test_entry_without_guid_or_link_is_skipped():
+    xml = (
+        '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>'
+        "<item><title>No identity</title><description>x</description></item>"
+        "<item><title>Has link</title><link>https://example.test/a</link></item>"
+        "</channel></rss>"
+    )
+    items = feeds.parse_feed_items(feeds.parse_feed(xml.encode()))
+    assert [i.title for i in items] == ["Has link"]

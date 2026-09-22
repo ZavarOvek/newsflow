@@ -126,9 +126,16 @@ def detect_body(entry: dict) -> tuple[str | None, str]:
 
 
 def parse_feed_items(parsed) -> list[FeedItem]:
-    """Turn a feedparser result into FeedItem records."""
+    """Turn a feedparser result into FeedItem records.
+
+    Entries with neither a guid nor a link are skipped: without one of them
+    there is no stable identity to deduplicate against, and the records
+    table requires a guid.
+    """
     items = []
     for entry in parsed.entries:
+        if not (entry.get("id") or entry.get("link")):
+            continue
         raw_date = entry.get("published")
         body, body_source = detect_body(entry)
         tags = entry.get("tags")
