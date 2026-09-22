@@ -83,7 +83,7 @@ class RobotsCache:
     does not implement the `*`/`$` wildcard patterns some publishers rely
     on (e.g. fakty.ua's `Disallow: /*feed`, which is meant to block exactly
     the feed URLs this project needs) and would silently treat a disallowed
-    URL as allowed — the opposite of rule 3.
+    URL as allowed — the opposite of what this client promises.
 
     A robots.txt that itself can't be fetched (network error, 5xx) is
     treated as allow-all — a missing robots.txt is not a disallow. A 4xx

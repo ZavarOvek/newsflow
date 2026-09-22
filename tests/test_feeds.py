@@ -1,8 +1,8 @@
 """Tests for newsflow.feeds — pure functions, synthetic fixtures only.
 
 No real article text here: short, self-authored snippets that mimic the
-structure of each publisher's feed (per the brief, copyrighted bodies never
-enter fixtures).
+structure of each publisher's feed (copyrighted article bodies never enter
+fixtures).
 """
 
 from datetime import UTC

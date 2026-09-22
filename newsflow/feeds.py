@@ -22,8 +22,9 @@ class FeedSource:
     feed_url: str
 
 
-# Four publications, fixed by the project owner. Do not add, remove, or
-# substitute entries here even if one turns out to be dead or blocked.
+# The four publications this project covers. The list is fixed on purpose:
+# a feed that turns out dead or blocked stays here and shows up as such in
+# check-feeds, rather than being quietly swapped for a reachable one.
 FEEDS: tuple[FeedSource, ...] = (
     FeedSource("rbc-ukraine", "https://www.rbc.ua/static/rss/all.ukr.rss.xml"),
     FeedSource("pravda", "https://www.pravda.com.ua/rss/"),
@@ -31,8 +32,9 @@ FEEDS: tuple[FeedSource, ...] = (
     # The general feed for this publication is disallowed by its own
     # robots.txt (`Disallow: /*feed` matches `/rss_feed/all`). The URL below
     # is the correct one, found on https://fakty.ua/rss; it is deliberately
-    # never requested by this codebase (see fetch.RobotsCache / rule 3 in
-    # the brief). check-feeds reports the block instead of a response.
+    # never requested by this codebase, because robots.txt is enforced as a
+    # hard block (see fetch.RobotsCache). check-feeds reports the block
+    # instead of a response.
     FeedSource("fakty", "https://fakty.ua/rss_feed/all"),
 )
 
@@ -238,7 +240,7 @@ def extract_visible_text(html_text: str) -> str:
 
     Deliberately naive — whole-page visible text, not article-boundary
     detection. Full body parsing with parser versioning is out of scope for
-    v0.1 (brief section 9); this is only meant to fill records that have no
+    v0.1; this is only meant to fill records that have no
     body from the feed at all.
     """
     parser = _VisibleTextExtractor()

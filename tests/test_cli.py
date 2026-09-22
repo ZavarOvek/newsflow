@@ -1,4 +1,4 @@
-"""Tests for newsflow.cli -- one per subcommand, per the brief's acceptance criteria."""
+"""Tests for newsflow.cli -- at least one per subcommand."""
 
 from newsflow import cli
 
@@ -117,7 +117,7 @@ def test_reingest_does_not_duplicate_rows(requests_mock, conn):
 
 
 def test_fetch_makes_no_request_for_records_with_a_feed_body(requests_mock, conn):
-    # Isolate the RBC case (acceptance criterion 9): every other feed comes
+    # Isolate the RBC case (its feed carries full bodies): every other feed comes
     # back empty, so the only record in the DB is one with a body already
     # supplied by the feed. No mock is registered for the RBC article URL
     # itself -- if `fetch` tried to request it anyway, requests_mock would
