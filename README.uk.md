@@ -73,7 +73,8 @@ python -m newsflow.cli status
 - **`records`** — по рядку на статтю: `source_id`, `guid`, `url`, `title`
   (ніколи не перезаписується після першої вставки), `published_at`
   (`timestamptz`), `body`, `body_origin` (`feed` / `fetched` / `none`),
-  `first_seen_at`. Унікальність за `(source_id, guid)`.
+  `first_seen_at`, `fetch_attempts` (`fetch` починає із записів, які пробував
+  найрідше). Унікальність за `(source_id, guid)`.
 - **`title_discrepancies`** — `record_id`, `new_title`, `noticed_at`:
   журнал заголовків, що змінились після публікації.
 
@@ -129,7 +130,7 @@ python -m newsflow.cli status
 pytest -q
 ```
 
-62 тести, 0 пропущених, проти реального локального PostgreSQL.
+65 тестів, 0 пропущених, проти реального локального PostgreSQL.
 
 ## Ліцензія
 

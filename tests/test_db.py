@@ -115,6 +115,35 @@ def test_records_missing_body_excludes_records_with_a_body(conn):
     assert [url for _id, url in pending] == ["https://example.test/b"]
 
 
+def test_records_missing_body_puts_the_least_tried_first(conn):
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    for name in ("a", "b", "c"):
+        db.upsert_record(
+            conn, source_id, _item(guid=name, url=f"https://example.test/{name}", body=None)
+        )
+    ids = [record_id for record_id, _url in db.records_missing_body(conn)]
+    db.record_fetch_attempt(conn, ids[0])
+    db.record_fetch_attempt(conn, ids[0])
+    db.record_fetch_attempt(conn, ids[1])
+    assert [record_id for record_id, _url in db.records_missing_body(conn)] == [
+        ids[2],
+        ids[1],
+        ids[0],
+    ]
+
+
+def test_init_schema_adds_fetch_attempts_to_an_older_database(conn):
+    with conn.cursor() as cur:
+        cur.execute("ALTER TABLE records DROP COLUMN fetch_attempts")
+    conn.commit()
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    db.upsert_record(conn, source_id, _item(guid="old", url="https://example.test/old", body=None))
+
+    db.init_schema(conn)
+
+    assert [url for _id, url in db.records_missing_body(conn)] == ["https://example.test/old"]
+
+
 def test_status_report_counts_by_source(conn):
     source_id = db.get_or_create_source(conn, "rbc-ukraine", "https://example.test/rss")
     db.upsert_record(

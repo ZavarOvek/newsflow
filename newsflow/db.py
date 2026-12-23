@@ -31,8 +31,12 @@ CREATE TABLE IF NOT EXISTS records (
     body TEXT,
     body_origin TEXT NOT NULL CHECK (body_origin IN ('feed', 'fetched', 'none')),
     first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fetch_attempts INTEGER NOT NULL DEFAULT 0,
     UNIQUE (source_id, guid)
 );
+
+-- For databases created before the column existed.
+ALTER TABLE records ADD COLUMN IF NOT EXISTS fetch_attempts INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS title_discrepancies (
     id SERIAL PRIMARY KEY,
@@ -161,10 +165,29 @@ def records_missing_body(conn: psycopg.Connection) -> list[tuple[int, str]]:
 
     Records whose body already arrived with the feed (e.g. every RBC item)
     never appear here, so `fetch` naturally makes no request for them.
+
+    Least-tried records come first, so URLs that keep failing cannot use up
+    the request budget before newer records get their turn. They are never
+    given up on: a network outage would otherwise write off every record.
     """
     with conn.cursor() as cur:
-        cur.execute("SELECT id, url FROM records WHERE body IS NULL AND url IS NOT NULL")
+        cur.execute(
+            """
+            SELECT id, url FROM records
+            WHERE body IS NULL AND url IS NOT NULL
+            ORDER BY fetch_attempts, id
+            """
+        )
         return cur.fetchall()
+
+
+def record_fetch_attempt(conn: psycopg.Connection, record_id: int) -> None:
+    """Count one attempt to fetch a body, whatever its outcome."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE records SET fetch_attempts = fetch_attempts + 1 WHERE id = %s", (record_id,)
+        )
+    conn.commit()
 
 
 def set_fetched_body(conn: psycopg.Connection, record_id: int, body: str) -> None:

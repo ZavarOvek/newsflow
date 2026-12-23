@@ -71,7 +71,8 @@ Three tables:
 - **`records`** — one row per article: `source_id`, `guid`, `url`, `title`
   (never overwritten after first insert), `published_at`
   (`timestamptz`), `body`, `body_origin` (`feed` / `fetched` / `none`),
-  `first_seen_at`. Unique on `(source_id, guid)`.
+  `first_seen_at`, `fetch_attempts` (`fetch` takes the least-tried records
+  first). Unique on `(source_id, guid)`.
 - **`title_discrepancies`** — `record_id`, `new_title`, `noticed_at`: an
   audit log for headlines that changed after publication.
 
@@ -127,7 +128,7 @@ different formats inside the same `pubDate` tag (RBC and Pravda use RFC
 pytest -q
 ```
 
-62 tests, 0 skipped, run against a real local PostgreSQL.
+65 tests, 0 skipped, run against a real local PostgreSQL.
 
 ## License
 

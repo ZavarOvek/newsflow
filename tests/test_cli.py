@@ -1,6 +1,6 @@
 """Tests for newsflow.cli -- at least one per subcommand."""
 
-from newsflow import cli
+from newsflow import cli, db
 
 
 def test_check_feeds_reports_all_sources_no_db_needed(requests_mock, capsys):
@@ -225,6 +225,34 @@ def test_fetch_stops_cleanly_when_the_request_budget_runs_out(requests_mock, con
     out = capsys.readouterr().out
     assert "stopping:" in out
     assert "fetch: filled 0 of 1 pending bodies" in out
+
+
+def test_dead_urls_do_not_starve_newer_records(requests_mock, conn):
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    with conn.cursor() as cur:
+        for name in ("dead-1", "dead-2", "alive"):
+            cur.execute(
+                "INSERT INTO records (source_id, guid, url, title, body_origin)"
+                " VALUES (%s, %s, %s, %s, 'none')",
+                (source_id, name, f"https://example.test/{name}", name),
+            )
+    conn.commit()
+    requests_mock.get("https://example.test/robots.txt", status_code=404)
+    requests_mock.get("https://example.test/dead-1", status_code=404)
+    requests_mock.get("https://example.test/dead-2", status_code=404)
+    requests_mock.get(
+        "https://example.test/alive",
+        text="<html><body><p>Alive.</p></body></html>",
+        headers={"Content-Type": "text/html; charset=utf-8"},
+    )
+
+    # The budget covers the two dead URLs only; the second run must move on.
+    cli.main(["fetch", "--max-requests", "2", "--min-delay", "0"])
+    cli.main(["fetch", "--max-requests", "2", "--min-delay", "0"])
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT body FROM records WHERE guid = 'alive'")
+        assert "Alive." in cur.fetchone()[0]
 
 
 def test_ingest_stops_cleanly_when_the_request_budget_runs_out(requests_mock, conn, capsys):

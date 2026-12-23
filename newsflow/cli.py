@@ -180,11 +180,14 @@ def cmd_fetch(args: argparse.Namespace) -> int:
                 print(f"stopping: {exc}")
                 break
             except fetch_mod.RobotsDisallowed:
+                db.record_fetch_attempt(conn, record_id)
                 print(f"record {record_id}: robots.txt disallows {url} — skipped")
                 continue
             except requests.RequestException as exc:
+                db.record_fetch_attempt(conn, record_id)
                 print(f"record {record_id}: fetch failed for {url} — {exc}")
                 continue
+            db.record_fetch_attempt(conn, record_id)
             if not _is_success(result.status_code):
                 # An error page's visible text is not the article body.
                 print(f"record {record_id}: HTTP {result.status_code} for {url} — skipped")
