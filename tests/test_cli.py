@@ -1,5 +1,8 @@
 """Tests for newsflow.cli -- at least one per subcommand."""
 
+import pytest
+import requests
+
 from newsflow import cli, db
 
 
@@ -253,6 +256,29 @@ def test_dead_urls_do_not_starve_newer_records(requests_mock, conn):
     with conn.cursor() as cur:
         cur.execute("SELECT body FROM records WHERE guid = 'alive'")
         assert "Alive." in cur.fetchone()[0]
+
+
+@pytest.mark.parametrize("failure", ["network", "robots"])
+def test_fetch_counts_attempts_that_got_no_response(requests_mock, conn, failure):
+    source_id = db.get_or_create_source(conn, "s", "https://example.test/rss")
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO records (source_id, guid, url, title, body_origin)"
+            " VALUES (%s, 'g', 'https://example.test/a', 'T', 'none')",
+            (source_id,),
+        )
+    conn.commit()
+    if failure == "network":
+        requests_mock.get("https://example.test/robots.txt", status_code=404)
+        requests_mock.get("https://example.test/a", exc=requests.ConnectTimeout)
+    else:
+        requests_mock.get("https://example.test/robots.txt", text="User-agent: *\nDisallow: /\n")
+
+    assert cli.main(["fetch", "--min-delay", "0"]) == 0
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT fetch_attempts, body FROM records")
+        assert cur.fetchone() == (1, None)
 
 
 def test_ingest_stops_cleanly_when_the_request_budget_runs_out(requests_mock, conn, capsys):
