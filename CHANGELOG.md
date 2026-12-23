@@ -20,6 +20,9 @@ Earlier history, before this file existed, is in `git log`.
 - `fetch` reads the page charset from `<meta>` when the `Content-Type` header
   doesn't name one. Windows-1251 pages used to be stored as `�����`. An unknown
   charset name no longer stops the run.
+- Redirects are followed hop by hop, and each address is checked against
+  `robots.txt` first. A redirect could previously lead to a disallowed path.
+  Every hop now counts towards `--max-requests`.
 - A re-ingest that sees the same edited title no longer adds a row to
   `title_discrepancies` on every run; each variant is recorded once.
 - `ingest` and `fetch` stop cleanly when the per-run request budget runs out,

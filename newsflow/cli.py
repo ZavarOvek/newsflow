@@ -179,9 +179,9 @@ def cmd_fetch(args: argparse.Namespace) -> int:
             except fetch_mod.RequestBudgetExceeded as exc:
                 print(f"stopping: {exc}")
                 break
-            except fetch_mod.RobotsDisallowed:
+            except fetch_mod.RobotsDisallowed as exc:
                 db.record_fetch_attempt(conn, record_id)
-                print(f"record {record_id}: robots.txt disallows {url} — skipped")
+                print(f"record {record_id}: skipped — {exc}")
                 continue
             except requests.RequestException as exc:
                 db.record_fetch_attempt(conn, record_id)

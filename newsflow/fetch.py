@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 from protego import Protego
@@ -18,10 +18,11 @@ USER_AGENT = "newsflow-bot/0.1 (portfolio ETL project; no aggressive crawling)"
 DEFAULT_MAX_REQUESTS_PER_RUN = 50
 DEFAULT_MIN_DELAY_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 15
+MAX_REDIRECTS = 5
 
 
 class RobotsDisallowed(Exception):
-    """robots.txt forbids fetching this URL. The request was never sent."""
+    """robots.txt forbids fetching this URL. No request was sent to it."""
 
 
 class RequestBudgetExceeded(Exception):
@@ -130,19 +131,30 @@ class HttpClient:
         self._user_agent = user_agent
 
     def get(self, url: str) -> FetchResult:
-        if not self._robots.allowed(url):
-            raise RobotsDisallowed(f"robots.txt disallows fetching {url}")
-        self._rate_limiter.before_request(urlparse(url).netloc)
-        resp = self._session.get(
-            url,
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            headers={"User-Agent": self._user_agent},
-            allow_redirects=True,
-        )
-        return FetchResult(
-            url=url,
-            final_url=resp.url,
-            status_code=resp.status_code,
-            content_type=resp.headers.get("Content-Type"),
-            raw_bytes=resp.content,
-        )
+        """Fetch a URL, following redirects.
+
+        Redirects are followed here and not inside requests, so that every
+        hop is checked against robots.txt and counted by the rate limiter.
+        """
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            if not self._robots.allowed(current):
+                raise RobotsDisallowed(f"robots.txt disallows fetching {current}")
+            self._rate_limiter.before_request(urlparse(current).netloc)
+            resp = self._session.get(
+                current,
+                timeout=REQUEST_TIMEOUT_SECONDS,
+                headers={"User-Agent": self._user_agent},
+                allow_redirects=False,
+            )
+            target = self._session.get_redirect_target(resp)
+            if target is None:
+                return FetchResult(
+                    url=url,
+                    final_url=resp.url,
+                    status_code=resp.status_code,
+                    content_type=resp.headers.get("Content-Type"),
+                    raw_bytes=resp.content,
+                )
+            current = urljoin(resp.url, target)
+        raise requests.TooManyRedirects(f"more than {MAX_REDIRECTS} redirects from {url}")
