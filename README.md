@@ -14,32 +14,37 @@ data-quality report.
 What works now:
 
 - Feed diagnostics that need no database (`check-feeds`)
-- Ingest with `guid`-based deduplication, a title-change audit trail, and
-  provenance on every record's body (`feed` / `fetched` / `none`)
+- Ingest with `guid`-based deduplication, a log of title changes, and a label
+  showing where each article body came from (`feed` / `fetched` / `none`)
 - A follow-up fetch step that only makes a network request for records the
   feed didn't already supply a body for
-- `robots.txt` enforcement and a configurable request ceiling / per-host
-  delay on every outbound request
+- `robots.txt` enforcement, a limit on the number of requests and a delay
+  between requests to the same host
 - A data-quality report: date coverage, duplicate URLs, empty bodies, title
   discrepancies
 - Four configured sources, three reachable (`fakty.ua`'s feed is blocked by
-  its own `robots.txt` — see [Design rationale](#design-rationale))
+  its own `robots.txt`, see [Design rationale](#design-rationale))
 
-Next slices, deliberately out of scope for v0.1:
+Not in v0.1, planned next:
 
 - Article body extraction with a versioned parser (right now `fetch` just
-  strips markup and keeps the page's visible text — see rationale below)
-- Cross-story deduplication (covers, reprints, near-duplicate articles)
+  strips markup and keeps the page's visible text)
+- Finding the same story in different outlets (reprints and rewrites)
 - SQL analytics on which outlet published a story first
 
 ## Quick start
 
 Requirements: Python 3.11+, a local or remote PostgreSQL 14+ (e.g. via
-`docker run -e POSTGRES_PASSWORD=... -p 5432:5432 postgres:16`).
+Docker, see the command below).
 
 ```bash
 python -m venv .venv
-./.venv/bin/pip install -r requirements-dev.txt   # .venv/Scripts/pip on Windows
+source .venv/bin/activate   # .venv\Scripts\activate on Windows
+pip install -r requirements-dev.txt
+
+# if you have no PostgreSQL yet
+docker run -d -e POSTGRES_USER=newsflow -e POSTGRES_PASSWORD=CHANGE_ME \
+  -e POSTGRES_DB=newsflow -p 5432:5432 postgres:16
 
 cp .env.example .env   # set DATABASE_URL
 
@@ -80,47 +85,42 @@ Full DDL: [`newsflow/db.py`](newsflow/db.py).
 
 ## Design rationale
 
-**`robots.txt` is a disallow, not a warning.** One of the four configured
-sources, `fakty.ua`, disallows its own feed path in `robots.txt`. That
-source is simply excluded from the pipeline: respecting the disallow is
-enforced unconditionally here, even at the cost of missing its data.
+**robots.txt.** One of the four sources, `fakty.ua`, disallows its own feed
+path in `robots.txt`, so it is excluded and its articles are missing from the
+database. There is no option to override this. Every address, including
+redirect targets, is checked against its host's `robots.txt` before the
+request. If `robots.txt` itself is unavailable, requests are allowed.
 
-**The standard library isn't enough for this.** `urllib.robotparser`
-doesn't support `*` wildcards in `Disallow`, so it read `fakty.ua`'s
-`Disallow: /*feed` as not covering `/rss_feed/all` and silently allowed the
-request — the opposite of the rule above. Caught by
-[`test_disallow_wildcard_pattern_blocks_matching_path`](tests/test_fetch.py),
-fixed by switching to [`protego`](https://github.com/scrapy/protego).
+The check uses [`protego`](https://github.com/scrapy/protego). The standard
+`urllib.robotparser` has no support for `*` in `Disallow`, so it read
+`Disallow: /*feed` as not covering `/rss_feed/all` and allowed the request.
+The test
+[`test_disallow_wildcard_pattern_blocks_matching_path`](tests/test_fetch.py)
+caught this, and the library was replaced.
 
-**`fetch` doesn't always make a request.** Some outlets ship the full
-article body directly in the feed (`content:encoded`, or RBC's
-non-standard `fulltext`). For records where that's the case, `fetch` makes
-no network request at all — the body's origin is recorded as `feed` in
-`body_origin`, verified by a test with no mock registered for that
-article's URL at all: if `fetch` tried to request it, the test itself
-would fail.
+**Article bodies.** Some outlets put the full article in the feed
+(`content:encoded`, or RBC-Ukraine's non-standard `fulltext`). Those bodies are
+stored with `body_origin` set to `feed`, and `fetch` makes no request for them.
+For other records `fetch` decodes the page with the charset from the
+`Content-Type` header or the page's own `<meta>` tag, and falls back to UTF-8.
 
-**Upsert never overwrites a title.** A headline edited after publication is
-worth recording as its own fact. The original title stays; the new one is
-logged in `title_discrepancies` with a timestamp, once per distinct variant:
-later runs that see the same edited title add nothing.
+**Title changes.** The first title of an article is never overwritten. If the
+outlet edits the headline later, the new version goes to `title_discrepancies`
+with a timestamp, once per distinct variant.
 
-**Article bodies never enter the repository.** That covers `data/` and
-test fixtures alike — the text is copyrighted. Fixtures are short,
-synthetic snippets written for the tests.
+**Copyright.** Article texts are copyrighted, so they are kept out of the
+repository, including the test fixtures. Fixtures are short synthetic snippets
+written for the tests.
 
-**A configurable request ceiling.** A maximum request count per run and a
-minimum delay between requests to the same host, both adjustable via CLI
-flags.
+**Request limits.** One run makes at most 50 requests (`--max-requests`) with a
+2-second delay between requests to the same host (`--min-delay`). A redirect
+counts as a request; loading `robots.txt`, once per host, does not. Whatever
+`fetch` didn't get to is picked up by the next run.
 
-**`check-feeds` needs no database.** Whether the feeds are alive shouldn't
-depend on any other infrastructure being up — it needs to run on a clean
-machine.
-
-**`published_at` is a `timestamptz`, parsed with its source offset.**
-RFC 822 and ISO 8601 are handled separately, because different outlets put
-different formats inside the same `pubDate` tag (RBC and Pravda use RFC
-822; Ekonomichna Pravda uses ISO 8601).
+**Dates.** `published_at` is a `timestamptz`. RFC 822 and ISO 8601 dates are
+parsed separately, because outlets put both formats in the same `pubDate` tag
+(RBC-Ukraine and Ukrainska Pravda use RFC 822, Ekonomichna Pravda uses ISO
+8601).
 
 ## Tests
 
@@ -128,7 +128,10 @@ different formats inside the same `pubDate` tag (RBC and Pravda use RFC
 pytest -q
 ```
 
-65 tests, 0 skipped, run against a real local PostgreSQL.
+The database tests run against a real PostgreSQL. Put its address into
+`.env.test` as `DATABASE_URL`, and use a separate database: its tables are
+emptied after every test. Without `DATABASE_URL` these tests are skipped; with
+it, all 78 pass.
 
 ## License
 
