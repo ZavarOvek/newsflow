@@ -17,6 +17,9 @@ Earlier history, before this file existed, is in `git log`.
   column), so URLs that keep failing no longer use up the request budget on
   every run. Run `newsflow init-db` once to add the column to an existing
   database.
+- `fetch` reads the page charset from `<meta>` when the `Content-Type` header
+  doesn't name one. Windows-1251 pages used to be stored as `�����`. An unknown
+  charset name no longer stops the run.
 - A re-ingest that sees the same edited title no longer adds a row to
   `title_discrepancies` on every run; each variant is recorded once.
 - `ingest` and `fetch` stop cleanly when the per-run request budget runs out,

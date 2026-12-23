@@ -192,8 +192,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
                 # An error page's visible text is not the article body.
                 print(f"record {record_id}: HTTP {result.status_code} for {url} — skipped")
                 continue
-            encoding = feeds.extract_declared_encoding(result.content_type) or "utf-8"
-            html_text = result.raw_bytes.decode(encoding, errors="replace")
+            html_text = feeds.decode_html(result.raw_bytes, result.content_type)
             body = feeds.extract_visible_text(html_text)
             if body:
                 db.set_fetched_body(conn, record_id, body)

@@ -7,6 +7,8 @@ fixtures).
 
 from datetime import UTC
 
+import pytest
+
 from newsflow import feeds
 
 RBC_STYLE_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -271,3 +273,28 @@ def test_entry_without_guid_or_link_is_skipped():
     )
     items = feeds.parse_feed_items(feeds.parse_feed(xml.encode()))
     assert [i.title for i in items] == ["Has link"]
+
+
+PAGE = "<html><head>{meta}</head><body><p>Їжак і ґава</p></body></html>"
+
+
+@pytest.mark.parametrize(
+    ("meta", "encoding", "content_type"),
+    [
+        ("", "cp1251", "text/html; charset=windows-1251"),
+        ('<meta charset="windows-1251">', "cp1251", "text/html"),
+        (
+            '<meta http-equiv="Content-Type" content="text/html; charset=windows-1251">',
+            "cp1251",
+            None,
+        ),
+        ("", "utf-8", "text/html"),
+        ("", "utf-8-sig", "text/html"),
+        # An unknown charset name is skipped, not raised.
+        ('<meta charset="windows-1251">', "cp1251", "text/html; charset=nonsense"),
+        ("", "utf-8", "text/html; charset=nonsense"),
+    ],
+)
+def test_decode_html_uses_the_declared_charset(meta, encoding, content_type):
+    raw = PAGE.format(meta=meta).encode(encoding)
+    assert feeds.extract_visible_text(feeds.decode_html(raw, content_type)) == "Їжак і ґава"

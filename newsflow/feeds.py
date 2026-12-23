@@ -7,7 +7,9 @@ fetch.py; this module never opens a socket.
 
 from __future__ import annotations
 
+import codecs
 import email.utils
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from html.parser import HTMLParser
@@ -166,6 +168,30 @@ def extract_declared_encoding(content_type: str | None) -> str | None:
         if part.lower().startswith("charset="):
             return part.split("=", 1)[1].strip().strip('"').lower()
     return None
+
+
+_META_CHARSET = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?\s*([\w:.-]+)", re.IGNORECASE)
+# HTML requires the charset declaration within the first 1024 bytes; real pages
+# overshoot that, so look a little further.
+_META_SEARCH_BYTES = 4096
+
+
+def decode_html(raw_bytes: bytes, content_type: str | None) -> str:
+    """Decode a page with the charset it declares.
+
+    Sources in order: byte order mark, Content-Type header, `<meta charset>`,
+    then UTF-8. A charset name Python doesn't know is ignored.
+    """
+    if raw_bytes.startswith(codecs.BOM_UTF8):
+        return raw_bytes.decode("utf-8-sig", errors="replace")
+    meta = _META_CHARSET.search(raw_bytes[:_META_SEARCH_BYTES])
+    declared = (extract_declared_encoding(content_type), meta and meta.group(1).decode("ascii"))
+    for encoding in filter(None, declared):
+        try:
+            return raw_bytes.decode(encoding, errors="replace")
+        except LookupError:
+            continue
+    return raw_bytes.decode("utf-8", errors="replace")
 
 
 def diagnose_feed(
